@@ -155,9 +155,13 @@ static Steinberg_tresult audio_processor_get_bus_arrangement (void* thisInterfac
 
 static Steinberg_tresult audio_processor_query_sample_size (void* thisInterface, Steinberg_int32 symbolicSampleSize) {
     dbg();
-    if (symbolicSampleSize == Steinberg_Vst_SymbolicSampleSizes_kSample32 ||
-        symbolicSampleSize == Steinberg_Vst_SymbolicSampleSizes_kSample64)
-        return Steinberg_kResultTrue;
+    Vst3Plugin *vst3 = vst3_from_ptr(thisInterface, processor);
+    Plugin *plugin = vst3->plugin;
+
+    if (symbolicSampleSize == Steinberg_Vst_SymbolicSampleSizes_kSample32)
+       return Steinberg_kResultTrue;
+    if (symbolicSampleSize == Steinberg_Vst_SymbolicSampleSizes_kSample64)
+        return plugin->supports_double_precision ? Steinberg_kResultTrue : Steinberg_kResultFalse;
 
     return Steinberg_kResultFalse;
 }
@@ -192,6 +196,8 @@ static Steinberg_tresult audio_processor_process (void* thisInterface, struct St
     Plugin *plugin = vst3->plugin;
     u32 num_frames = data->numSamples;
     bool32 is_double_precision = data->symbolicSampleSize == Steinberg_Vst_SymbolicSampleSizes_kSample64;
+    if (is_double_precision)
+        assert(plugin->supports_double_precision);
 
     // Sometimes we get crazy numbers of channels
     if (data->inputs)

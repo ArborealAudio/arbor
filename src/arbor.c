@@ -2,7 +2,6 @@
 // See LICENSE at this repository's root
 
 #include "arbor.h"
-#include "visual/common.h"
 #include "visual/ui.h"
 
 // An arena for doing global allocations, i.e. plugin factories, plugin wrapper types before the
@@ -109,6 +108,8 @@ static inline f32 _plugin_get_param(Plugin *p, u32 param_id) {
     return *(volatile f32*)&p->params->data[param_id];
 }
 
+static void _plugin_push_param_change_id(Plugin *p, u32 id);
+
 f32 _get_parameter_smoothed(Plugin *p, u32 param_id, u32 ch) {
     assert(param_id < Param_Count);
 
@@ -133,6 +134,7 @@ void set_parameter(Plugin *p, u32 param_id, f32 value) {
     assert(param_id < Param_Count);
 
     _plugin_set_param(p, param_id, value);
+    _plugin_push_param_change_id(p, param_id);
 }
 
 const ParameterInfo *get_parameter_info(Plugin *p, u32 param_id) {
@@ -173,9 +175,17 @@ AudioBuffer32 audio_buffer32_create(Plugin *p, u32 num_ch, u32 num_frames) {
         .num_ch = num_ch,
     };
 
-    buf.data = push_array(p, f32*, num_ch);
+    buf.data = push_array(p->main_arena, f32*, num_ch);
+    if (!buf.data) {
+        err("Failed to alloc audio buffer channels\n");
+        return buf;
+    }
     for (u32 ch = 0; ch < num_ch; ++ch) {
-        buf.data[ch] = push_array(p, f32, num_frames);
+        buf.data[ch] = push_array(p->main_arena, f32, num_frames);
+        if (!buf.data[ch]) {
+            err("Failed to alloc audio buffer channels\n");
+            return buf;
+        }
     }
 
     return buf;
@@ -187,9 +197,17 @@ AudioBuffer64 audio_buffer64_create(Plugin *p, u32 num_ch, u32 num_frames) {
         .num_ch = num_ch,
     };
 
-    buf.data = push_array(p, f64*, num_ch);
+    buf.data = push_array(p->main_arena, f64*, num_ch);
+    if (!buf.data) {
+        err("Failed to alloc audio buffer channels\n");
+        return buf;
+    }
     for (u32 ch = 0; ch < num_ch; ++ch) {
-        buf.data[ch] = push_array(p, f64, num_frames);
+        buf.data[ch] = push_array(p->main_arena, f64, num_frames);
+        if (!buf.data[ch]) {
+            err("Failed to alloc audio buffer channels\n");
+            return buf;
+        }
     }
 
     return buf;
@@ -348,7 +366,6 @@ void arbor_quick_ui(PluginGui *gui) {
 
 // Internal functions
 
-// NOTE Maybe rename this to arbor_init
 static bool32 _plugin_init(Plugin *p, void *wrapper_ptr, const void *host_ptr) {
     bool32 ok = TRUE;
     Arena *arena = arena_init();
@@ -361,20 +378,25 @@ static bool32 _plugin_init(Plugin *p, void *wrapper_ptr, const void *host_ptr) {
         .host = host_ptr,
         .user_iface = plugin_create(arena),
     };
-    p->params = push_struct(p, InternalParameters);
-    p->param_smoother = push_array(p, ParameterSmoother, p->audio_input_count);
+    p->params = push_struct(p->main_arena, InternalParameters);
+    p->param_smoother = push_array(p->main_arena, ParameterSmoother, p->audio_input_count);
     p->param_changes = (ParamChangeList){
-        .data = push_array(p, ParamChange, PARAM_CHANGES_CAPACITY)
+        .data = push_array(p->main_arena, ParamChange, PARAM_CHANGES_CAPACITY)
     };
+    #if ARBOR_CLAP
+    p->param_mods = (ParamChangeList){
+        .data = push_array(p->main_arena, ParamChange, PARAM_CHANGES_CAPACITY)
+    };
+    #endif
     p->gui = (PluginGui){
-        .param_cache = push_struct(p, InternalParameters)
+        .param_cache = push_struct(p->main_arena, InternalParameters)
     };
     // mutex_init(p->param_lock);
     p->gui.width = p->user_iface.gui_width;
     p->gui.height = p->user_iface.gui_height;
 
     if ((plugin_config.features & Feature_Instrument) || (plugin_config.features & Feature_Synth)) {
-        MidiEvent *data = push_array(p, MidiEvent, MIDI_BUFFER_CAP);
+        MidiEvent *data = push_array(p->main_arena, MidiEvent, MIDI_BUFFER_CAP);
         p->midi = (MidiBuffer){
             .buffer = data,
             .head = 0,
@@ -493,17 +515,21 @@ static void _plugin_push_param_change(Plugin *p, ParamChange change) {
     _plugin_push_param_change_id(p, change.id);
 }
 
+// TODO actually support non-destructive modulation by holding a queue of modulation amounts,
+// then applying those in CLAP backend's _input_param_changes
+// CLAP-only non-destructive parameter modulation
 static void _plugin_push_param_mod(Plugin *p, u32 param_id, f32 amount, u32 offset) {
-    const ParameterInfo *info = get_parameter_info(p, param_id);
-    f32 min = info->min_value;
-    f32 max = info->max_value;
-    f32 current = get_parameter(p, param_id);
-    _plugin_push_param_change(p, (ParamChange){
-        // .valid = TRUE,
+    if (p->param_mods.head + 1 >= PARAM_CHANGES_CAPACITY) {
+        dbg("Param mod queue overflow");
+        return;
+    }
+    dbg("%.*s += %.2f", param_names[param_id].len, param_names[param_id].data, amount);
+    p->param_mods.data[p->param_mods.head] = (ParamChange){
         .id = param_id,
-        .value = clamp(current + amount, min, max),
+        .value = amount,
         .offset = offset,
-    });
+    };
+    p->param_mods.head += 1;
 }
 
 static bool32 _plugin_has_param_changes(Plugin *p) {
@@ -520,15 +546,12 @@ static int _plugin_next_param_change_offset(Plugin *p) {
 static void _plugin_apply_next_param_change(Plugin *p) {
     if (!_plugin_has_param_changes(p))
         return;
-    assert(p->param_changes.tail < PARAM_CHANGES_CAPACITY);
     ParamChange change = p->param_changes.data[p->param_changes.tail];
     p->param_changes.tail += 1;
-    if (p->param_changes.tail == p->param_changes.head - 1) {
+    if (p->param_changes.tail == p->param_changes.head) {
         p->param_changes.head = p->param_changes.tail = 0;
     }
-    // f32 *param = &p->params->data[change.id];
-    // *param = change.value;
-    _plugin_set_param(p, change.id, (f32)change.value);
+    set_parameter(p, change.id, (f32)change.value);
 }
 
 static int _compare_param_change_offset(const void *a, const void *b) {

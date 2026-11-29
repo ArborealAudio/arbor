@@ -180,3 +180,5 @@ static f64 dc_block_process_sample(DCBlock_Filter *f, f64 in) {
 }
 
 #include "lr_filter.c"
+#define XHL_FFT_IMPL
+#include "fft.h"

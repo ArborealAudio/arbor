@@ -97,5 +97,6 @@ static DCBlock_Filter dc_block_create(f64 alpha);
 static f64 dc_block_process_sample(DCBlock_Filter *f, f64 in);
 
 #include "lr_filter.h"
+#include "fft.h"
 
 #endif

@@ -3,7 +3,7 @@
 #include "../cbase/cbase.h"
 #include "../cbase/cbase.c"
 
-#include "stdlib.h"
+#include <stdio.h>
 
 static Arena *_arena;
 
@@ -191,25 +191,31 @@ static void build_plugin(PluginBuild *build) {
     while (build->format != 0) {
         TempAlloc tmp = temp_alloc_begin(_arena);
         // build plugin
-        const char *base_args [] = {"-shared", "-Werror", "-I./generated",
-            /* TODO factor these out */ "-ObjC", "-framework Cocoa"};
-        StringArray args = string_array_from_cstrs(_arena, base_args, array_len(base_args), 16);
+        StringBuilder *args = string_builder(_arena);
+        String base_args = STR_LIT("-shared -Werror -I./generated");
+        sb_append(args, base_args);
+#if defined(OS_APPLE)
+        String osx_args = STR_LIT(" -ObjC -framework Cocoa");
+        sb_append(args, osx_args);
+        if (build->osx_fat_binary)
+            sb_append(args, STR_LIT(" -arch x86_64 -arch arm64"));
+#endif
 
         if (build->debug) {
-            string_array_append(_arena, &args, STR_LIT("-g"));
+            sb_append(args, STR_LIT(" -g"));
         } else {
-            string_array_append(_arena, &args, STR_LIT("-DNDEBUG"));
+            sb_append(args, STR_LIT(" -DNDEBUG"));
         }
 
         switch (build->optimize_mode) {
         case Optimize_Regular:
-            string_array_append(_arena, &args, STR_LIT("-O2"));
+            sb_append(args, STR_LIT(" -O2"));
             break;
         case Optimize_Fast:
-            string_array_append(_arena, &args, STR_LIT("-O3"));
+            sb_append(args, STR_LIT(" -O3"));
             break;
         case Optimize_Size:
-            string_array_append(_arena, &args, STR_LIT("-Os"));
+            sb_append(args, STR_LIT(" -Os"));
             break;
         default: break;
         }
@@ -218,12 +224,12 @@ static void build_plugin(PluginBuild *build) {
         String out_dir = {0};
         if (build->format & BuildFormat_VST3) {
             println("Building VST3");
-            string_array_append(_arena, &args, STR_LIT("-DARBOR_VST3"));
+            sb_append(args, STR_LIT(" -DARBOR_VST3"));
             out_path = string_printf(_arena, ".build/%s.vst3/Contents/MacOS/%s",
                 plugin_desc.name, plugin_desc.name);
         } else if (build->format & BuildFormat_CLAP) {
             println("Building CLAP");
-            string_array_append(_arena, &args, STR_LIT("-DARBOR_CLAP"));
+            sb_append(args, STR_LIT(" -DARBOR_CLAP"));
             out_path = string_printf(_arena, ".build/%s.clap/Contents/MacOS/%s",
                 plugin_desc.name, plugin_desc.name);
         }
@@ -231,11 +237,11 @@ static void build_plugin(PluginBuild *build) {
         if (make_dir(out_dir)) {
             println("Created directory: %.*s", out_dir.len, out_dir.data);
         }
-        String out_arg = string_concat(_arena, (String[]){STR_LIT("-o"), out_path}, 2);
-        string_array_append(_arena, &args, out_arg);
+        String out_arg = string_concat(_arena, (String[]){STR_LIT(" -o"), out_path}, 2);
+        sb_append(args, out_arg);
 
-        String args_str = string_array_flatten(_arena, &args);
-        char cmd[512] = {0};
+        String args_str = sb_flatten(args);
+        char cmd[1024] = {0};
         string_print_buf(cmd, sizeof(cmd), "cc %.*s %s/arbor.c", args_str.len, args_str.data,
             build->arbor_src_path);
 

@@ -11,8 +11,12 @@ typedef uint64x2_t u64x2;
 typedef float32x4_t f32x4;
 typedef float64x2_t f64x2;
 #elif ARCH_X86_64
-#include <emmintrin.h>
+#include <immintrin.h>
+typedef __m128i u32x4;
+typedef __m128i u64x2;
 typedef __m128 f32x4;
+typedef __m128d f64x2;
+typedef __m256 f32x8;
 #endif
 
 // 32-bit x 4

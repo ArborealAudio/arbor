@@ -251,7 +251,6 @@ static void _input_param_changes(const clap_plugin_t *plugin, const clap_input_e
                 case CLAP_EVENT_PARAM_VALUE: {
                     clap_event_param_value_t *event = (clap_event_param_value_t*)hdr;
                     _plugin_push_param_change(p, (ParamChange){
-                        // .valid = TRUE,
                         .id = event->param_id,
                         .value = event->value,
                         .offset = hdr->time,
@@ -324,7 +323,7 @@ static void param_flush(const clap_plugin_t *plugin, const clap_input_events_t *
         _plugin_apply_next_param_change(p);
     }
 
-    _plugin_end_processing(p);
+    // _plugin_end_processing(p);
 }
 
 // arbor Gui -> CLAP host parameters glue

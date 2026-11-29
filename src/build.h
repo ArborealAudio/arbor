@@ -24,6 +24,7 @@ typedef struct {
     bool32 debug;
     OptimizeMode optimize_mode;
     bool32 install;
+    bool32 osx_fat_binary;
 } PluginBuild;
 
 static void build_plugin(PluginBuild *);

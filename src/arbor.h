@@ -205,11 +205,12 @@ struct Plugin {
 
     PluginInterface user_iface;
 
-    // Mutex param_lock;
     InternalParameters *params;
     // An n-channel-sized array, manages smoothing of all parameter values
     ParameterSmoother *param_smoother;
     ParamChangeList param_changes;
+    // CLAP-only list of parameter modulations
+    ParamChangeList param_mods;
     // Bitmask corresponding to the parameter ID of the change. Used in for querying `parameter_changed()`
     u64 param_change_mask;
     // Bitmask used for signalling to host a parameter was modified by the GUI (CLAP only)
@@ -219,9 +220,6 @@ struct Plugin {
 };
 
 #define plugin_from_gui(p) (Plugin*)((char*)p - offsetof(Plugin, gui))
-
-#define push_struct(plugin, T) (T*)arena_alloc(plugin->main_arena, sizeof(T))
-#define push_array(plugin, T, count) (T*)arena_alloc(plugin->main_arena, sizeof(T) * count)
 
 static inline Arena *plugin_allocator(Plugin *p) {
     return p->main_arena;
