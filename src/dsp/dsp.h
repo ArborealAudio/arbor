@@ -9,6 +9,19 @@
 #define SQRT2 M_SQRT2
 #define SQRT1_2 M_SQRT1_2
 
+typedef struct {
+    f32 **data;
+    u32 num_frames;
+    u32 num_ch;
+} AudioBuffer32;
+
+typedef struct {
+    f64 **data;
+    u32 num_frames;
+    u32 num_ch;
+} AudioBuffer64;
+
+
 static inline f64 db2lin(f64 db) {
     return pow(10.0, db / 20.0);
 }
@@ -98,5 +111,6 @@ static f64 dc_block_process_sample(DCBlock_Filter *f, f64 in);
 
 #include "lr_filter.h"
 #include "fft.h"
+#include "convolution.h"
 
 #endif

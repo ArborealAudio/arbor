@@ -82,18 +82,6 @@ typedef struct {
     PluginFeatures features;
 } PluginConfig;
 
-typedef struct {
-    f32 **data;
-    u32 num_frames;
-    u32 num_ch;
-} AudioBuffer32;
-
-typedef struct {
-    f64 **data;
-    u32 num_frames;
-    u32 num_ch;
-} AudioBuffer64;
-
 typedef enum {
     MIDI_NOTE_ON,
     MIDI_NOTE_OFF,

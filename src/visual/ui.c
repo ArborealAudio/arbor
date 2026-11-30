@@ -254,7 +254,8 @@ void _build_root(UiCtx *ctx) {
 }
 
 void _set_box_string(UiBox *box, String string) {
-    memcpy(box->display, string.data, string.len);
+    const usize cap = sizeof(box->display);
+    memcpy(box->display, string.data, string.len >= cap ? cap : string.len);
 }
 
 UiBox *_build_box(UiCtx *ctx, UiBoxFlag flags, String key) {
@@ -888,16 +889,14 @@ void _resolve_sizes(UiCtx *ctx, UiBox *root, UiAxis axis) {
         }
 
         float over = total_size - max_size;
-        if (over > 0 & total_weighted_size > 0) {
-            // Array(float) fixups = {0};
+        if (over > 0 && total_weighted_size > 0) {
             TempAlloc tmp = temp_alloc_begin(ctx->frame_arena);
-            float *fixups = (float*)arena_alloc(ctx->frame_arena, sizeof(f32) * root->num_children);
+            float *fixups = push_array(ctx->frame_arena, float, root->num_children);
             int fid = 0;
             for (UiBox *child = root->first_child; child != NULL; child = child->next) {
                 if (!(child->flags & (FloatingX << axis))) {
                     float fixup = child->fixed_size[axis] * (1.f - child->pref_size[axis].strictness);
                     fixup = fmaxf(0.f, fixup);
-                    // array_append(&ctx->frame_arena->allocator, &fixups, fixup);
                     fixups[fid] = fixup;
                     fid += 1;
                 }

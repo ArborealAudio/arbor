@@ -16,7 +16,7 @@ static void _check_rebuild(String bin, String src) {
         println("Recompiling build runner");
 
         char cmd[512] = {0};
-        sprintf(cmd, "cc -o %.*s %.*s", bin.len, bin.data, src.len, src.data);
+        sprintf(cmd, "cc -o %.*s %.*s", (int)bin.len, bin.data, (int)src.len, src.data);
         // STACK_ALLOC_BEGIN(512);
         // String cmd = string_printf(STACK_ALLOC, "cc -o %s %s", bin, src);
         // char *cstr = cstring_from_string(STACK_ALLOC, cmd);
@@ -136,7 +136,7 @@ static void install_plugin(PluginBuild *build, String output_path) {
         // NOTE: stb_sprintf dropping the ball here for some reason
         // String cmd = string_printf(_arena, "codesign -f -s - %.*s", bundle_dir.len, bundle_dir.data);
         char *cmd = arena_alloc(_arena, bundle_dir.len * 2);
-        sprintf(cmd, "codesign -f -s - %.*s", bundle_dir.len, bundle_dir.data);
+        sprintf(cmd, "codesign -f -s - %.*s", (int)bundle_dir.len, bundle_dir.data);
         println("Codesigning bundle: %s", cmd);
         if (system(cmd) != 0) {
             err("Codesign failed: %s", strerror(errno));
