@@ -19,6 +19,7 @@ typedef struct {
     const char *src_file;
     const char *config_file;
     const char *arbor_src_path;
+    StringArray resource_paths;
     PluginConfig config;
     BuildFormat format;
     bool32 debug;

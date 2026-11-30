@@ -226,6 +226,8 @@ void ui_gap_y(UiCtx *ctx, int gap);
 void ui_gap_y_pop(UiCtx *ctx);
 void ui_background_color(UiCtx *ctx, av_Colorf color);
 void ui_background_color_pop(UiCtx *ctx);
+void ui_highlight_color(UiCtx *ctx, av_Colorf color);
+void ui_highlight_color_pop(UiCtx *ctx);
 void ui_border_color(UiCtx *ctx, av_Colorf color);
 void ui_border_color_pop(UiCtx *ctx);
 void ui_corner_radius(UiCtx *ctx, float radius);

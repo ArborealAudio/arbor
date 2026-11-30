@@ -464,6 +464,7 @@ void ui_combo_box(UiCtx *ctx, int *value, String display, String *choices, int c
     if (container->state) {
         ui_pref_width(ctx, ui_children_sum(1));
         ui_pref_height(ctx, ui_children_sum(1));
+        ui_background_color(ctx, color_gray());
         // UiBox *popup = _build_box(ctx, DrawBackground | DrawBorder | FloatingPos, string_concat(frame_allocator(ctx), (String[]){display, "-popup"}, 2));
         UiBox *popup = _build_box(ctx, DrawBackground | DrawBorder | FloatingPos, null_key);
         popup->child_layout_axis = Vertical;
@@ -482,6 +483,7 @@ void ui_combo_box(UiCtx *ctx, int *value, String display, String *choices, int c
             ui_border_width_pop(ctx);
         }
         _pop_parent(ctx);
+        ui_background_color_pop(ctx);
         ui_pref_height_pop(ctx);
         ui_pref_width_pop(ctx);
     }
@@ -1020,13 +1022,10 @@ void ui_begin(UiCtx *ctx) {
     pv_begin_drawing(ctx->rdr_ctx);
     // init stack defaults
     av_TextStyle ts = {
-        .color = (av_Colorf){.r = 1, .g = 1, .b = 1, .a = 1},
+        .color = color_white(),
         .padding = 2.f,
     };
     array_append(frame_allocator(ctx), &ctx->text_style_stack, ts);
-    ui_background_color(ctx, (av_Colorf){.r = 0.15f, .g = 0.3f, .b = 0.3f, .a = 1});
-    ui_highlight_color(ctx, (av_Colorf){.r = 0.3f, .g = 0.3f, .b = 0.3f, .a = 1});
-    ui_border_color(ctx, (av_Colorf){1, 1, 1, 1});
     _build_root(ctx);
 }
 
